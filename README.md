@@ -1,20 +1,26 @@
 # Claude Code — iRite Skill for Rice Lake 920i
 
-A Claude Code custom skill that loads a complete reference for **iRite**, Rice Lake Weighing Systems' proprietary programming language for the 920i programmable indicator. Once installed, typing `/irite` in any Claude Code session gives you a fully language-aware assistant that can write, review, and debug iRite programs.
+A [Claude Code](https://claude.ai/code) custom **skill** that loads a complete reference for
+**iRite**, Rice Lake Weighing Systems' proprietary programming language for the 920i programmable
+indicator. Once installed, Claude Code becomes a fully language-aware assistant that can write,
+review, and debug iRite programs — and will load the reference automatically whenever you work on
+`.src` / `.iri` files, or on demand via `/irite`.
 
 ---
 
 ## What is iRite?
 
-iRite is a Pascal/Ada-flavored event-driven language built specifically for the Rice Lake 920i weight indicator. Programs respond to hardware events — key presses, scale readings crossing setpoints, serial port data, timer trips — while the indicator's firmware manages the weigh loop and display in the background.
+iRite is a Pascal/Ada-flavored, event-driven language built specifically for the Rice Lake 920i
+weight indicator. Programs respond to hardware events — key presses, scale readings crossing
+setpoints, serial port data, timer trips — while the indicator's firmware manages the weigh loop
+and display in the background.
 
-Source files are plain text (`.src` extension) and can be written in any editor. iRev (Rice Lake's IDE) is only needed to compile and download to the device.
+Source files are plain text (`.src` programs, `.iri` includes) and can be written in any editor.
+iRev (Rice Lake's IDE) is only needed to compile (`.src` → `.cod`) and download to the device.
 
 ---
 
 ## What This Skill Covers
-
-Loading `/irite` gives Claude knowledge of:
 
 - Program structure and file layout (`.src`, `.iri` includes)
 - All 34 reserved keywords
@@ -38,52 +44,76 @@ Loading `/irite` gives Claude knowledge of:
 
 ---
 
+## Repository Layout
+
+```
+Claude-Code-RiceLake-iRite-Skill/
+├── SKILL.md      -- skill manifest (YAML frontmatter + usage); what Claude Code loads
+├── irite.md      -- the full iRite language reference
+└── README.md     -- this file
+```
+
+---
+
 ## Installation
 
 ### Requirements
 - [Claude Code](https://claude.ai/code) installed
 
-### Steps
+### Option A — Clone directly into your skills folder (recommended)
 
-1. **Copy `irite.md` to your Claude Code global commands folder:**
+Personal skills live in a per-user `skills` directory. The folder name becomes the skill name, so
+clone the repo into a folder named `irite`.
 
-   **Windows:**
-   ```
-   %USERPROFILE%\.claude\commands\
-   ```
-   Full path example: `C:\Users\YourName\.claude\commands\irite.md`
+**macOS / Linux:**
+```bash
+git clone https://github.com/jonmpoole80/Claude-Code-RiceLake-iRite-Skill.git ~/.claude/skills/irite
+```
 
-   **macOS / Linux:**
-   ```
-   ~/.claude/commands/
-   ```
+**Windows (PowerShell):**
+```powershell
+git clone https://github.com/jonmpoole80/Claude-Code-RiceLake-iRite-Skill.git "$env:USERPROFILE\.claude\skills\irite"
+```
 
-   Create the `commands` folder if it doesn't exist.
+### Option B — Download and copy
 
-2. **Restart Claude Code** (or start a new session).
+1. Download the repo (Code ▸ Download ZIP) and extract it.
+2. Copy the extracted files into a folder named `irite` inside your skills directory so the layout is:
+   - **macOS / Linux:** `~/.claude/skills/irite/SKILL.md`
+   - **Windows:** `%USERPROFILE%\.claude\skills\irite\SKILL.md`
 
-3. **Use the skill** by typing `/irite` at the start of any conversation:
-   ```
-   /irite
-   ```
-   Claude will confirm the reference is loaded and you're ready to write iRite code.
+   `SKILL.md` and `irite.md` must sit together in that `irite` folder.
+
+### Project-scoped install (optional)
+
+To make the skill available to everyone working in a specific repo, place it under that project
+instead and commit it:
+```
+<your-project>/.claude/skills/irite/
+```
+
+### Finishing up
+
+Restart Claude Code (or start a new session). Confirm it loaded with `/skills` or just type `/irite`.
 
 ---
 
 ## Usage
 
+The skill activates automatically when Claude Code detects you're working with iRite (for example,
+editing `.src` / `.iri` files), or you can invoke it explicitly:
+
 ```
 /irite
 
-Write me a handler that reads the gross weight from scale 1 and 
+Write me a handler that reads the gross weight from scale 1 and
 prints it to serial port 2 every time the PRINT key is pressed.
 ```
 
-Claude will produce correctly structured iRite code using the proper syntax, built-in functions, and event handler patterns for the 920i.
+Claude will produce correctly structured iRite code using the proper syntax, built-in functions,
+and event-handler patterns for the 920i.
 
----
-
-## Example Output
+### Example output
 
 ```
 handler PrintKeyPressed;
@@ -105,6 +135,9 @@ end PrintKeyPressed;
 Language reference compiled from:
 - [iRite® Programming Language Programmer Manual (PN 67888)](https://www.ricelake.com/resources/manuals/irite-programmer-reference-manual/) — Rice Lake Weighing Systems
 - [920i iRite Programming Reference](https://www.manualsdir.com/manuals/639145/rice-lake-irite-ide-920i-irite-programming-reference.html)
+
+> Not affiliated with or endorsed by Rice Lake Weighing Systems. "iRite", "920i", and "iRev" are
+> trademarks of their respective owner and are used here only to describe compatibility.
 
 ---
 
