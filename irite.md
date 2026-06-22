@@ -1,18 +1,22 @@
-# iRite Language Reference — Rice Lake 920i
+# iRite Language Reference — Rice Lake 920i & 1280 Enterprise Series
 
-You are now loaded with full knowledge of iRite, Rice Lake Weighing Systems' proprietary programming language for the 920i programmable indicator. Use this reference to write, review, and debug iRite programs.
+You are now loaded with full knowledge of iRite, Rice Lake Weighing Systems' proprietary programming language for its programmable indicators. Use this reference to write, review, and debug iRite programs. The core language and most built-in functions are shared across indicators; the **1280 Enterprise Series** is the newer, color-touchscreen successor to the **920i** and adds a large set of capabilities on top.
+
+> **Platform differences convention:** Lines marked `> **1280:**` describe behavior, types, or APIs specific to (or expanded on) the 1280 Enterprise Series. Anything unmarked applies to the 920i and, unless noted, the 1280 as well. APIs and capacities here are drawn from the iRite Programmer Manual (PN 67888) and the 1280 Technical Manual (PN 167659).
 
 ---
 
 ## What is iRite?
 
-iRite is a Pascal/Ada-flavored language with BASIC-style string manipulation, purpose-built for the Rice Lake 920i weight indicator. Programs are event-driven: the indicator's firmware manages the weigh loop, display, and I/O while iRite handlers respond to events.
+iRite is a Pascal/Ada-flavored language with BASIC-style string manipulation, purpose-built for Rice Lake weight indicators. Programs are event-driven: the indicator's firmware manages the weigh loop, display, and I/O while iRite handlers respond to events.
 
 - Source files: `.src` (program), `.iri` (include/library)
 - Include with: `#include "file.iri"` before the program declaration
 - Comments: `--` to end of line
 - Identifiers: case-insensitive, max 100 chars, start with letter or underscore
-- Compiled by iRev into a `.cod` file, downloaded to the indicator over RS232
+- **920i:** compiled by iRev into a `.cod` file, downloaded to the indicator over RS-232.
+
+> **1280:** Programs are written and compiled in the **Revolution** configuration utility (which has a built-in 1280 module/editor) or with the **Visual Studio Code iRite extension**, then sent to the indicator over RS-232, USB, or Ethernet — or imported from a USB flash drive or micro SD card. The 1280 exposes 150+ built-in functions, a color touchscreen widget system, networking (wired Ethernet, Wi-Fi, Wi-Fi Direct), an FTP server, email, and a USB/SD/FTP file system — all covered in the 1280-specific sections below.
 
 ---
 
@@ -89,6 +93,21 @@ Pi : constant real := 3.14159;
 -- Stored database (persists across power cycles)
 stored database ProductRec ProductDB;
 ```
+
+### 1280-specific built-in types
+
+> **1280:** The following types are added or expanded on the 1280:
+>
+> | Type | Values / definition | Notes |
+> |------|---------------------|-------|
+> | `BooleanType` | `BoolTrue`, `BoolFalse` | Used by newer 1280 APIs (e.g. `ChartSetAnimation`). |
+> | `FileDevice` | `USB`, `SDCard`, `FTP` | Selects the storage target for the 1280 `File*` I/O APIs. |
+> | `OnOffType` | `VOn`, `VOff` | Used for widget visibility and other on/off parameters. |
+> | `DataArray` | `array[8000] of real` | 920i is `array[300] of real` — the 1280 holds far more data points. |
+> | `HW_array_type` | `array[6] of HW_type` | The 1280 has **6 option-card slots** (the 920i has 14 of a different card set). |
+> | `HW_type` | `NoCard, DualSerial, DualAtoD, SingleAtoD, AnalogOut, DigitalIO, Profibus, AnalogInput, DualAnalogOut, Relay` | 1280 option-card set. |
+>
+> Capacity differences: the 1280 supports **up to 8 scales** (analog, total, serial, or program scales in combination) and **100 configurable setpoints**.
 
 ---
 
@@ -266,9 +285,59 @@ Most functions take a scale number `S` (integer) and a `Units` value (Primary, S
 
 ---
 
+## Display Widgets (1280 color touchscreen)
+
+> **1280:** The 1280 drives a configurable color touchscreen built from **widgets** placed in Revolution. Widget types include scale, bitmap, bar graph, label, numeric, symbol, image, chart, line, and softkey widgets. iRite addresses each widget by its configured number `W` and updates it at runtime. All functions return `SysCode` — check against `SysOK`; an unknown widget returns `SysInvalidWidget`.
+
+| Signature | Description |
+|-----------|-------------|
+| `SetBargraphLevel(W : Integer; Level : Integer) : SysCode` | Sets bar-graph widget W to a 0–100% level. |
+| `SetLabelText(W : Integer; S : String) : SysCode` | Sets the text of label widget W. |
+| `SetNumericValue(W : Integer; V : Real) : SysCode` | Sets the value of numeric widget W. |
+| `SetSymbolState(W : Integer; S : Integer) : SysCode` | Sets symbol widget W to state S (most symbols have 2–3 states). |
+| `SetWidgetVisibility(W : Integer; V : OnOffType) : SysCode` | Shows/hides widget W (`VOn` / `VOff`). |
+| `SetWidgetColor(W : Integer; C : String) : SysCode` | Sets widget W color, HTML `#RRGGBB`. |
+| `SetSymbolColor(W : Integer; C : Integer) : SysCode` | Sets symbol widget W color (VGA palette index 1–16). |
+| `SetImageWidgetPath(W : Integer; C : String) : SysCode` | Points image widget W at a BMP/PNG: micro SD `sdimage` folder, an `http(s)://` URL, or a firmware stock image via `local://<file>.png`. |
+| `SetMenuBarColor(C : String) : SysCode` | Sets the menu-bar color (HTML RGB). |
+| `SetBGColor(C : String; T : String) : SysCode` | Sets background color C and text color T. |
+| `SetScaleSymbols(C : String) : SysCode` | Sets the scale widget symbol color (black/white). |
+| `GraphScale(graphic_no : Integer; x_min, x_max, y_min, y_max : Real) : SysCode` | Sets the axis range of a graph widget. |
+
+**Charting (1280)** — plot data into a chart widget. Non-static charts support up to 200 points plus animation and live inserts; static charts support up to 8000 points but must be fully plotted before rendering.
+
+| Signature | Description |
+|-----------|-------------|
+| `ChartInit(widget_no : Integer; fillColor, lineColor, pointColor : String; maxPoints : Integer) : SysCode` | Initialize a non-static chart (≤200 points). |
+| `ChartInitStatic(widget_no : Integer; fillColor, lineColor, pointColor : String; maxPoints : Integer) : SysCode` | Initialize a static chart (≤8000 points). |
+| `ChartPlot(widget_no : Integer; label : String; value : Real) : SysCode` | Add a point; call repeatedly before `ChartRender`. |
+| `ChartInsertToExisting(widget_no : Integer; label : String; value : Real) : SysCode` | Add a point to an already-rendered non-static chart (drops the oldest if over max). |
+| `ChartSetAnimation(widget_no : Integer; enabled : BooleanType) : SysCode` | Enable/disable render animation (non-static only). |
+| `ChartSetPointSize(widget_no : Integer; size : Integer) : SysCode` | Set the data-point dot size. |
+| `ChartRender(widget_no : Integer) : SysCode` | Render the chart to the display. |
+| `ChartClear(widget_no : Integer) : SysCode` | Clear the chart's data. |
+
+---
+
+## Networking, Email & FTP (1280)
+
+> **1280:** The 1280 has wired Ethernet, Wi-Fi, and Wi-Fi Direct, plus an optional CompactCom fieldbus card (EtherNet/IP, DeviceNet, PROFINET, Profibus DP, Modbus TCP, EtherCAT). These iRite APIs are 1280-only:
+
+| Signature | Description |
+|-----------|-------------|
+| `GetMACAddress : String` | Returns the indicator's MAC address. |
+| `StartFTPServer : SysCode` | Starts the onboard FTP server (lets external tools read/write its files). Entering setup stops it — restart on return. |
+| `StopFTPServer : SysCode` | Stops the FTP server. |
+| `SendEmail(TO : String; FROM : String; SUBJECT : String; BODY : String) : SysCode` | Sends email via the configured mail server. Returns `SysInvalidNetworkConfig` if email isn't set up. |
+| `SendEmailFormat(TO : String; FROM : String; SUBJECT : String; PF : PrintFormat) : SysCode` | Same, but the generated print format becomes the email body. |
+
+---
+
 ## Serial I/O
 
 Port numbers are integers (1, 2, …). `<arg-list>` accepts mixed strings, integers, and reals.
+
+> **1280:** The CPU board has two communication ports (each switchable RS-232 / RS-422 / RS-485), expandable with dual-channel serial option cards. `Write`/`WriteLn` can also target USB and Ethernet destinations configured in setup. The same `Port_x_CharReceived` handler model applies across the larger port set.
 
 | Signature | Description |
 |-----------|-------------|
@@ -351,6 +420,21 @@ One file open at a time. To overwrite: delete first, then open with `FileCreate`
 | `USBFileClose()` | SysCode | Closes the open file. |
 | `USBFileDelete(filename)` | SysCode | Deletes file from USB drive. |
 
+> **1280:** The 1280 adds device-targeted file APIs that work against a USB drive, the micro SD card, **or** the FTP server, selected with a `FileDevice` value (`USB`, `SDCard`, `FTP`). These mirror the `USBFile*` calls but take an extra `device` parameter:
+>
+> | Signature | Description |
+> |-----------|-------------|
+> | `FileOpen(filename : String; device : FileDevice; mode : FileAccessMode) : SysCode` | Open a file on the chosen device. |
+> | `FileClose : SysCode` | Close the open file (close before removing media). |
+> | `FileDelete(filename : String; device : FileDevice) : SysCode` | Delete a file on the chosen device. |
+> | `FileExists(filename : String; device : FileDevice) : SysCode` | Test whether a file exists on the chosen device. |
+>
+> ```
+> FileOpen("Testing.txt", SDCard, FileCreate);   -- new file on the micro SD card
+> FileOpen("Testing.txt", SDCard, FileAppend);   -- append to it
+> FileClose;
+> ```
+
 ---
 
 ## Built-in Enum Types
@@ -397,6 +481,10 @@ Declare with `handler HandlerName;`. Control at runtime with `EnableHandler(name
 | `PrintFmt_x_` | Custom print format event x triggered |
 | `Timer_x_Trip` | Timer x fires (1–32) |
 | `SP_x_Trip` | Setpoint x trips (1–100) |
+| `WidgetClicked` | **1280:** any touchscreen widget is touched. Call `EventWidget` inside the handler to get the number of the widget that was clicked. |
+| `UIReset` | **1280:** a new browser/display connects or refreshes the screen. Use globals to track prompt text/mode and re-prompt if needed. |
+
+> **1280:** Inside `SoftKeyPressed` / key handlers use `EventKey` to find which key fired; inside `WidgetClicked` use `EventWidget` to find which widget fired.
 
 ---
 
@@ -468,7 +556,9 @@ end BatchLogger;
 
 ## Project File Layout
 
-iRite projects are plain text files editable in any editor (VS Code, Notepad++, etc.). iRev is only needed to compile (`.src` → `.cod`) and download to the device.
+iRite projects are plain text files editable in any editor (VS Code, Notepad++, etc.). On the **920i**, iRev is needed to compile (`.src` → `.cod`) and download to the device.
+
+> **1280:** Build and load with the **Revolution** configuration utility (built-in 1280 editor) or the **Visual Studio Code iRite extension**. Send to the indicator over RS-232, USB, or Ethernet, or import the compiled program from a USB flash drive or micro SD card. Widget layouts and screens are configured in Revolution and addressed from iRite by widget number.
 
 ```
 MyProject/

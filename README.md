@@ -1,22 +1,24 @@
-# Claude Code — iRite Skill for Rice Lake 920i
+# Claude Code — iRite Skill for Rice Lake 920i & 1280
 
 A [Claude Code](https://claude.ai/code) custom **skill** that loads a complete reference for
-**iRite**, Rice Lake Weighing Systems' proprietary programming language for the 920i programmable
-indicator. Once installed, Claude Code becomes a fully language-aware assistant that can write,
-review, and debug iRite programs — and will load the reference automatically whenever you work on
-`.src` / `.iri` files, or on demand via `/irite`.
+**iRite**, Rice Lake Weighing Systems' proprietary programming language for its programmable
+indicators — both the **920i** and the newer color-touchscreen **1280 Enterprise Series**. Once
+installed, Claude Code becomes a fully language-aware assistant that can write, review, and debug
+iRite programs — and will load the reference automatically whenever you work on `.src` / `.iri`
+files, or on demand via `/irite`.
 
 ---
 
 ## What is iRite?
 
-iRite is a Pascal/Ada-flavored, event-driven language built specifically for the Rice Lake 920i
-weight indicator. Programs respond to hardware events — key presses, scale readings crossing
-setpoints, serial port data, timer trips — while the indicator's firmware manages the weigh loop
-and display in the background.
+iRite is a Pascal/Ada-flavored, event-driven language built specifically for Rice Lake weight
+indicators. Programs respond to hardware events — key presses, screen/widget touches, scale
+readings crossing setpoints, serial port data, timer trips — while the indicator's firmware manages
+the weigh loop and display in the background.
 
 Source files are plain text (`.src` programs, `.iri` includes) and can be written in any editor.
-iRev (Rice Lake's IDE) is only needed to compile (`.src` → `.cod`) and download to the device.
+On the **920i**, iRev compiles (`.src` → `.cod`) and downloads to the device; on the **1280**, you
+build and load with **Revolution** or the **VS Code iRite extension** over serial, USB, or Ethernet.
 
 ---
 
@@ -37,6 +39,11 @@ iRev (Rice Lake's IDE) is only needed to compile (`.src` → `.cod`) and downloa
 - **Timers** — up to 32 timers, `SetTimer`, `SetTimerMode`
 - **Setpoints & batching** — `SetSPValue`, `EnableSP`, `StartBatch`, etc.
 - **USB file I/O** — `USBFileOpen`, `USBFileClose`, `USBFileDelete`
+- **1280 Enterprise Series additions** — color touchscreen widgets (`SetWidgetColor`, `SetLabelText`,
+  `SetBargraphLevel`, `SetImageWidgetPath`, symbol widgets), charting (`ChartInit`/`ChartPlot`/`ChartRender`),
+  networking & Wi-Fi (`GetMACAddress`), FTP server (`StartFTPServer`/`StopFTPServer`), email
+  (`SendEmail`/`SendEmailFormat`), the device-targeted file API (`FileOpen`/`FileClose`/`FileDelete` over
+  USB / micro SD / FTP), the `WidgetClicked` handler, and expanded capacities (up to 8 scales, 100 setpoints)
 - All `SysCode` return values
 - All built-in enum types (`Units`, `Mode`, `BatchStatus`, etc.)
 - All event handlers (`ProgramStartup`, `SP_x_Trip`, `Timer_x_Trip`, `Port_x_CharReceived`, key handlers, etc.)
@@ -111,7 +118,7 @@ prints it to serial port 2 every time the PRINT key is pressed.
 ```
 
 Claude will produce correctly structured iRite code using the proper syntax, built-in functions,
-and event-handler patterns for the 920i.
+and event-handler patterns for the target indicator (920i or 1280).
 
 ### Example output
 
@@ -133,7 +140,8 @@ end PrintKeyPressed;
 ## Source
 
 Language reference compiled from:
-- [iRite® Programming Language Programmer Manual (PN 67888)](https://www.ricelake.com/resources/manuals/irite-programmer-reference-manual/) — Rice Lake Weighing Systems
+- [iRite® Programming Language Programmer Manual (PN 67888)](https://www.ricelake.com/resources/manuals/irite-programmer-reference-manual/) — Rice Lake Weighing Systems (covers both 920i and 1280)
+- [1280 Enterprise Series™ Color Touchscreen Indicator Technical Manual (PN 167659)](https://www.ricelake.com/resources/) — Rice Lake Weighing Systems
 - [920i iRite Programming Reference](https://www.manualsdir.com/manuals/639145/rice-lake-irite-ide-920i-irite-programming-reference.html)
 
 > Not affiliated with or endorsed by Rice Lake Weighing Systems. "iRite", "920i", and "iRev" are
