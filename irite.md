@@ -33,11 +33,10 @@ type MyRec is record
   Field2 : real;
 end record;
 
--- Variable declarations
-var
-  iCount  : integer;
-  rWeight : real;
-  sLabel  : string;
+-- Variable declarations -- NO `var` keyword; see Subprograms below
+iCount  : integer;
+rWeight : real;
+sLabel  : string;
 
 -- Constants
 MaxItems : constant integer := 100;
@@ -85,7 +84,7 @@ end record;
 
 -- Array (multi-dimensional)
 type Grid is array [8, 8] of integer;
-var aiRow : array [10] of integer;
+aiRow : array [10] of integer;
 
 -- Constant
 Pi : constant real := 3.14159;
@@ -183,17 +182,16 @@ end loop;
 procedure PrintLabel(sText : string; iPort : integer);
 begin
   WriteLn(iPort, sText);
-end PrintLabel;
+end;
 ```
 
 ### Function (returns a value)
 ```
 function CircleArea(rRadius : real) : real;
-var
-  rPi : real := 3.14159;
+rPi : real := 3.14159;          -- locals go here, with NO `var` keyword
 begin
   return rPi * rRadius * rRadius;
-end CircleArea;
+end;
 ```
 
 ### Handler (triggered by system event)
@@ -201,7 +199,7 @@ end CircleArea;
 handler ProgramStartup;
 begin
   DisplayStatus("App started");
-end ProgramStartup;
+end;
 ```
 
 ### Parameters
@@ -210,6 +208,22 @@ end ProgramStartup;
   ```
   procedure GetData(var rResult : real; var iCode : integer);
   ```
+
+### Two syntax rules that are easy to get wrong
+
+Both are worth stating plainly, because a compiler error for either points at a
+confusing place.
+
+**`var` is ONLY a by-reference parameter prefix.** It does not introduce a
+declaration block. Locals sit bare between the signature and `begin`, exactly as
+top-level variables do. The grammar has it as `<optional-var-spec>: NULL | var`
+inside the formal-argument list, and nowhere else. A stray `var` line is a syntax
+error reported at the `var` token.
+
+**Subprograms close with a bare `end;`** — never `end Name;`. Per the grammar,
+all three of `<handler-declaration>`, `<procedure-declaration>` and
+`<function-declaration>` finish with `end ';'`. Only the *program* takes its name:
+`end MyProgram;`. Writing `end Field;` is a syntax error reported at the name.
 
 ---
 
@@ -259,6 +273,8 @@ Most functions take a scale number `S` (integer) and a `Units` value (Primary, S
 | Signature | Returns | Description |
 |-----------|---------|-------------|
 | `GetGross(S, U, var W)` | SysCode | Current gross weight → W. |
+| `InMotion(S, var V)` | SysCode | **V is non-zero while scale S is in motion.** Gate any weight capture on this — reading mid-motion yields a weight that was never real. |
+| `InCOZ(S, var V)` | SysCode | V is non-zero when scale S is at center-of-zero. |
 | `GetNet(S, U, var W)` | SysCode | Current net weight → W. |
 | `AcquireTare(S, U, var T)` | SysCode | Acquires tare → T. |
 | `ClearTare(S)` | SysCode | Removes tare from scale S. |
@@ -299,6 +315,7 @@ Most functions take a scale number `S` (integer) and a `Units` value (Primary, S
 | `SetWidgetColor(W : Integer; C : String) : SysCode` | Sets widget W color, HTML `#RRGGBB`. |
 | `SetSymbolColor(W : Integer; C : Integer) : SysCode` | Sets symbol widget W color (VGA palette index 1–16). |
 | `SetImageWidgetPath(W : Integer; C : String) : SysCode` | Points image widget W at a BMP/PNG: micro SD `sdimage` folder, an `http(s)://` URL, or a firmware stock image via `local://<file>.png`. |
+| `SetSoftkeyText(K : Integer; S : String) : SysCode` | Sets softkey K's text (F1–F10) **at runtime** — which is what lets softkeys act as a dynamic option list. |
 | `SetMenuBarColor(C : String) : SysCode` | Sets the menu-bar color (HTML RGB). |
 | `SetBGColor(C : String; T : String) : SysCode` | Sets background color C and text color T. |
 | `SetScaleSymbols(C : String) : SysCode` | Sets the scale widget symbol color (black/white). |
@@ -337,12 +354,14 @@ Most functions take a scale number `S` (integer) and a `Units` value (Primary, S
 
 Port numbers are integers (1, 2, …). `<arg-list>` accepts mixed strings, integers, and reals.
 
-> **1280:** The CPU board has two communication ports (each switchable RS-232 / RS-422 / RS-485), expandable with dual-channel serial option cards. `Write`/`WriteLn` can also target USB and Ethernet destinations configured in setup. The same `Port_x_CharReceived` handler model applies across the larger port set.
+> **1280:** The CPU board has two communication ports (each switchable RS-232 / RS-422 / RS-485), expandable with dual-channel serial option cards. `Write`/`WriteLn` can also target USB and Ethernet destinations configured in setup. The same `PortxCharReceived` handler model applies across the larger port set.
 
 | Signature | Description |
 |-----------|-------------|
-| `Write(P, <arg-list>)` | Output to port P, no trailing CR/LF. |
-| `WriteLn(P, <arg-list>)` | Output to port P with CR/LF. |
+| `Write(P, <arg-list>)` | Output to numbered port P, no trailing CR/LF. |
+| `WriteLn(P, <arg-list>)` | Output to numbered port P with CR/LF. |
+| `WriteOut(C : String, <arg-list>)` | **1280:** output to the connection *named* by C (e.g. `"TCPC1"`), no CR/LF. |
+| `WriteOutLn(C : String, <arg-list>)` | **1280:** same, with CR/LF. This is how you write to a TCP connection. |
 | `StartStreaming(P)` | Begin continuous data streaming on port P. |
 | `StopStreaming(P)` | Stop streaming on port P. |
 
@@ -382,19 +401,28 @@ scResult := ProductDB.Add;
 
 ## Timer Functions
 
-Up to 32 timers. Timer trip fires the `Timer_x_Trip` handler.
+Up to 32 timers. Timer trip fires the `TimerxTrip` handler (e.g. `Timer1Trip`).
 
 | Signature | Returns | Description |
 |-----------|---------|-------------|
-| `SetTimer(T, D)` | SysCode | Sets timer T to fire after D intervals. |
-| `SetTimerMode(T, M)` | SysCode | Mode: one-shot, continuous, or digital-output. |
+| `SetTimer(T, V)` | SysCode | Sets timer T's timeout to V. **V counts 10 ms ticks** — `SetTimer(1, 100)` is one second. Shortest interval is 10 ms. |
+| `SetTimerMode(T, M : TimerMode)` | SysCode | `TimerOneShot`, `TimerContinuous`, `TimerDigoutON`, `TimerDigoutOFF`. |
+| `StartTimer(T)` | SysCode | **Required — a timer that is only Set never fires.** One-shot timers need this each use; continuous timers are started once and keep running until `StopTimer`. |
+| `StopTimer(T)` | SysCode | Stops timer T. |
+| `ResetTimer(T)` | SysCode | Stops T, sets mode to `TimerOneShot`, and zeroes the timeout. |
 | `SetTimerDigout(T, D)` | SysCode | Controls digital output on timer trip. |
+
+```
+scResult := SetTimerMode(1, TimerContinuous);
+scResult := SetTimer(1, 3000);   -- 30 seconds
+scResult := StartTimer(1);       -- without this, Timer1Trip never runs
+```
 
 ---
 
 ## Setpoints & Batching
 
-Up to 100 setpoints. Setpoint trip fires the `SP_x_Trip` handler.
+Up to 100 setpoints. Setpoint trip fires the `SPxTrip` handler.
 
 | Signature | Returns | Description |
 |-----------|---------|-------------|
@@ -463,28 +491,49 @@ One file open at a time. To overwrite: delete first, then open with `FileCreate`
 
 Declare with `handler HandlerName;`. Control at runtime with `EnableHandler(name)` / `DisableHandler(name)`.
 
+> **Numbered handler names contain NO underscores.** It is `Timer1Trip`, `Soft1KeyPressed`,
+> `Port3CharReceived`, `N5KeyPressed`, `SP2Trip` — the `x` below is replaced directly by the number.
+> `Timer_1_Trip` is not a valid handler name and the compiler rejects it as such.
+>
+> A numbered handler also needs its resource to exist: `PortxCharReceived` only fires **if that port's
+> input type is set to Programmability**, and the same applies to a TCP connection.
+
 | Handler | Fires when… |
 |---------|-------------|
 | `ProgramStartup` | Power-up or exit from setup mode |
 | `KeyPressed` | Any front-panel key pressed |
 | `NumericKeyPressed` | Any numeric key (0–9) pressed |
-| `N_x_KeyPressed` / `N_x_KeyReleased` | Specific numeric key x (0–9) |
+| `NxKeyPressed` / `NxKeyReleased` | Specific numeric key x (0–9) |
 | `SoftKeyPressed` | Any softkey pressed |
-| `Soft_x_KeyPressed` / `Soft_x_KeyReleased` | Softkey x (1–5) |
+| `SoftxKeyPressed` / `SoftxKeyReleased` | Softkey x (1–5) |
 | `TareKeyPressed` | TARE key pressed |
 | `UnitsKeyPressed` | UNITS key pressed |
 | `PrintKeyPressed` | PRINT key pressed |
 | `ZeroKeyPressed` | ZERO key pressed |
-| `User_x_KeyPressed` / `User_x_KeyReleased` | User-defined key x (1–10) |
-| `Port_x_CharReceived` | Character received on serial port x (1–32) |
+| `UserxKeyPressed` / `UserxKeyReleased` | User-defined key x (1–10) |
+| `PortxCharReceived` | Character received on serial port x (1–32); use `EventChar` to read it. Only fires if that port's input type is Programmability. |
+| `ConnectionCharReceived` | **1280:** character received on a TCP connection (`TCPC1`–`TCPC3`) or any serial port with no `PortxCharReceived` installed. Use `EventConnection` for which, `EventChar` for the byte. Unnumbered, so it always compiles. The connection must be set to Programmability. |
 | `UserEntry` | User presses ENTER or Cancel in PromptUser |
-| `PrintFmt_x_` | Custom print format event x triggered |
-| `Timer_x_Trip` | Timer x fires (1–32) |
-| `SP_x_Trip` | Setpoint x trips (1–100) |
+| `PrintFmtx` | Custom print format event x triggered |
+| `TimerxTrip` | Timer x fires (1–32) |
+| `SPxTrip` | Setpoint x trips (1–100) |
 | `WidgetClicked` | **1280:** any touchscreen widget is touched. Call `EventWidget` inside the handler to get the number of the widget that was clicked. |
 | `UIReset` | **1280:** a new browser/display connects or refreshes the screen. Use globals to track prompt text/mode and re-prompt if needed. |
 
-> **1280:** Inside `SoftKeyPressed` / key handlers use `EventKey` to find which key fired; inside `WidgetClicked` use `EventWidget` to find which widget fired.
+### Event accessors
+
+Valid only inside the matching handler; outside it they return an empty or zero value.
+
+| Signature | Use inside | Returns |
+|-----------|-----------|---------|
+| `EventChar : string` | `PortxCharReceived`, `ConnectionCharReceived` | the one character that caused the event |
+| `EventConnection : string` | `ConnectionCharReceived`, `Cmdx` | the connection's system name, e.g. `"TCPC1"`. **Not** the configured Alias — it is the same name `WriteOut`/`WriteOutLn` take. |
+| `EventKey : Keys` | `SoftKeyPressed`, `NumericKeyPressed`, key handlers | **An enum, not an integer.** Compare against members such as `ClearKey`; assigning it to an `integer` is a type mismatch. |
+| `EventWidget : integer` | `WidgetClicked` | the widget number that was clicked |
+| `EventPort`, `EventString` | `Cmdx` | port and text of an `F#x` command |
+
+Avoiding `EventKey` is often simplest: bind `Soft1KeyPressed`…`Soft5KeyPressed` individually rather than
+dispatching inside the generic `SoftKeyPressed`.
 
 ---
 
@@ -518,13 +567,13 @@ begin
   WriteLn(PrinterPort,
     "Batch #", iBatch, "  ", sName,
     "  Weight: ", RealToString(rWeight, 8, 3), " kg");
-end LogBatch;
+end;
 
 handler ProgramStartup;
 begin
   DisplayStatus("Enter product name");
   scResult := PromptUser("Product:");
-end ProgramStartup;
+end;
 
 handler UserEntry;
 begin
@@ -534,9 +583,9 @@ begin
     scResult := SetSPValue(1, 50.0);
     scResult := EnableSP(1);
   end if;
-end UserEntry;
+end;
 
-handler SP_1_Trip;
+handler SP1Trip;
 begin
   scResult := GetGross(ScaleNum, Primary, rGross);
   if scResult = SysOK then
@@ -545,12 +594,73 @@ begin
     DisplayStatus("Batch " + IntegerToString(iBatchCount, 3) + " complete");
     scResult := ClearTare(ScaleNum);
   end if;
-end SP_1_Trip;
+end;
 
 begin
   DisplayStatus("Batch Logger v1.0");
 end BatchLogger;
 ```
+
+---
+
+## 1280 Configuration Gotchas
+
+> **1280:** Correct iRite can still do nothing at all if the indicator's configuration does not match it.
+> Each of the following presents as a code bug and is not one. Details in the 1280 Technical Manual
+> (PN 167659).
+
+### The project must target the 1280
+
+In the Revolution project file this is `indtarget=2`. With the wrong target **every 1280-specific symbol
+fails at once** — `WidgetClicked` and `UIReset` come back as "not a valid handler name", `GetMACAddress`
+and `EventWidget` as "undefined identifier" — while generic symbols compile fine. That pattern (generic
+passes, 1280-only fails) means the target, not the code.
+
+### TCP: only a client connection can reach your program
+
+| Connection | Input Type options |
+|---|---|
+| `TCPS` — the indicator's own **listening** port | **`CMD` only** |
+| `TCPC1`–`TCPC3` — outbound **clients** | `CMD`, **`PROGIN`**, `SCALE`, `INDSC`, `IQUBE2` |
+
+Only a TCP *client* can be set to `PROGIN`. Anything sent to the indicator's listening port goes to the
+command processor and **can never reach the iRite program**. So for a program-mediated TCP link **the
+indicator must dial out and the peer must listen** — not the other way round.
+
+Three TCP-client defaults will each break a persistent link:
+
+| Setting | Default | Set to | Why |
+|---|---|---|---|
+| Disconnect Time | 3 s | **0** | otherwise the connection is dropped every few seconds |
+| Echo | On | **Off** | otherwise your own bytes are echoed back at you |
+| Response | On | **Off** | otherwise command replies are mixed into your stream |
+
+Serial ports are the same in principle: `PortxCharReceived` only fires if that port's input type is
+Programmability.
+
+### Label widgets: Data Source must be Programmability
+
+`SetLabelText` has no effect unless the label's **Data Source** is `Programmability`. With `Self`, `Scale`
+or `Setpoint` the caption is driven by the indicator instead. Nothing errors — the text simply never
+appears.
+
+### No widget is clickable except softkeys
+
+Label, symbol, bitmap, bar-graph, chart and line widgets have **no click or touch event**. Only softkeys
+report presses (`SoftxKeyPressed`, or `SoftKeyPressed` + `EventKey`). A design that relies on tapping
+labels cannot work.
+
+Since `SetSoftkeyText` sets labels at runtime, the practical pattern for a chooser is: put the options on
+the softkeys, and let the program report only *which* key was pressed — the host decides what it meant.
+
+### Screen geometry and softkeys
+
+- Usable canvas is **800 × 385** on the 7-inch display (`0,0`–`799,385`), **1280 × 705** on the 12-inch,
+  at 133.33 px/inch. Scale widgets are fixed-size and consume a large share of it.
+- Widgets can span up to 99 screens; each takes an optional **Alias** that iRite can use instead of a
+  widget number.
+- Leave **Softkey Auto-Population** (Features → General) off — it conflicts with softkeys defined in
+  Revolution.
 
 ---
 

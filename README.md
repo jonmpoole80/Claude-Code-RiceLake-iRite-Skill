@@ -46,7 +46,7 @@ build and load with **Revolution** or the **VS Code iRite extension** over seria
   USB / micro SD / FTP), the `WidgetClicked` handler, and expanded capacities (up to 8 scales, 100 setpoints)
 - All `SysCode` return values
 - All built-in enum types (`Units`, `Mode`, `BatchStatus`, etc.)
-- All event handlers (`ProgramStartup`, `SP_x_Trip`, `Timer_x_Trip`, `Port_x_CharReceived`, key handlers, etc.)
+- All event handlers (`ProgramStartup`, `SPxTrip`, `TimerxTrip`, `PortxCharReceived`, key handlers, etc.)
 - A complete working example program
 
 ---
